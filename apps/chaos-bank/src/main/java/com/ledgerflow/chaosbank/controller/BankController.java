@@ -51,4 +51,13 @@ public class BankController {
         transactionStore.put(bankRef, captured);
         return ResponseEntity.ok(captured);
     }
+
+    @GetMapping("/transactions/{bankRef}")
+    public ResponseEntity<BankResponse> getTransaction(@PathVariable String bankRef) {
+        BankResponse existing = transactionStore.get(bankRef);
+        if (existing == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(existing);
+    }
 }

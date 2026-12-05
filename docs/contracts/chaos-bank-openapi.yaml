@@ -1,0 +1,141 @@
+openapi: 3.0.3
+info:
+  title: Chaos Bank API
+  version: 1.0.0
+  description: Simulated external bank service with configurable failure modes for LedgerFlow.
+
+servers:
+  - url: http://localhost:8081
+    description: Local Chaos Bank
+
+paths:
+  /bank/authorize:
+    post:
+      summary: Authorize a payment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorizeRequest'
+      responses:
+        '200':
+          description: Authorization processed (APPROVED or DECLINED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankResponse'
+
+  /bank/capture:
+    post:
+      summary: Capture an authorized payment
+      parameters:
+        - name: bankRef
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Capture processed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankResponse'
+        '404':
+          description: Transaction not found
+
+  /bank/transactions/{bankRef}:
+    get:
+      summary: Status inquiry for a bank transaction (used after timeouts)
+      parameters:
+        - name: bankRef
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Current transaction status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankResponse'
+        '404':
+          description: Transaction not found
+
+  /chaos/config:
+    post:
+      summary: Configure simulated bank failure mode and probability
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChaosConfigRequest'
+      responses:
+        '200':
+          description: Updated chaos configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChaosConfigRequest'
+
+components:
+  schemas:
+    AuthorizeRequest:
+      type: object
+      required: [idempotencyKey, merchantId, amountMinor, currency]
+      properties:
+        idempotencyKey:
+          type: string
+          example: "idem_pay_001"
+        merchantId:
+          type: string
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        amountMinor:
+          type: integer
+          format: int64
+          example: 50000
+        currency:
+          type: string
+          example: "INR"
+
+    BankResponse:
+      type: object
+      required: [bankRef, status, amountMinor, currency, timestamp]
+      properties:
+        bankRef:
+          type: string
+          example: "bnk_a1b2c3d4e5f6"
+        status:
+          type: string
+          enum: [APPROVED, CAPTURED, DECLINED]
+        amountMinor:
+          type: integer
+          format: int64
+          example: 50000
+        currency:
+          type: string
+          example: "INR"
+        timestamp:
+          type: string
+          format: date-time
+
+    ChaosConfigRequest:
+      type: object
+      required: [mode, probability]
+      properties:
+        mode:
+          type: string
+          enum: [NORMAL, DECLINE, TIMEOUT, SLOW]
+        probability:
+          type: number
+          format: double
+          minimum: 0.0
+          maximum: 1.0
+          example: 0.2
+        delayMs:
+          type: integer
+          format: int64
+          example: 5000

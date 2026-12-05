@@ -1,0 +1,33 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "EventEnvelope",
+    "type": "object",
+    "required": [
+        "id",
+        "type",
+        "version",
+        "occurredAt",
+        "payload"
+    ],
+    "properties": {
+        "id": {
+            "type": "string",
+            "format": "uuid"
+        },
+        "type": {
+            "type": "string",
+            "example": "payment.captured"
+        },
+        "version": {
+            "type": "integer",
+            "example": 1
+        },
+        "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "payload": {
+            "type": "object"
+        }
+    }
+}

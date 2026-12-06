@@ -33,6 +33,7 @@ jobs:
       POSTGRES_DB: ledgerflow
       POSTGRES_USER: ledgerflow_app
       POSTGRES_PASSWORD: ledgerflow_secret
+      JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
 
     steps:
       - name: Checkout repository

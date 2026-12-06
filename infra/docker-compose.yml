@@ -13,10 +13,35 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./init-scripts:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ledgerflow_app} -d ${POSTGRES_DB:-ledgerflow}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ledgerflow_app} -d ${POSTGRES_DB:-ledgerflow}" ]
       interval: 5s
       timeout: 5s
       retries: 5
+
+  chaos-bank:
+    build:
+      context: ../apps/chaos-bank
+    container_name: ledgerflow-chaos-bank
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+
+  core:
+    build:
+      context: ../apps/core
+    container_name: ledgerflow-core
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      chaos-bank:
+        condition: service_started
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-ledgerflow}
+      DB_USERNAME: ${POSTGRES_USER:-ledgerflow_app}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-ledgerflow_secret}
 
 volumes:
   postgres_data:

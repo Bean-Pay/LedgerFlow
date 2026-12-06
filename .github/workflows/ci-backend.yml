@@ -29,8 +29,10 @@ jobs:
           --health-retries 5
 
     env:
-      DB_USERNAME: ledgerflow_app
-      DB_PASSWORD: ledgerflow_secret
+      POSTGRES_PORT: '5432'
+      POSTGRES_DB: ledgerflow
+      POSTGRES_USER: ledgerflow_app
+      POSTGRES_PASSWORD: ledgerflow_secret
 
     steps:
       - name: Checkout repository

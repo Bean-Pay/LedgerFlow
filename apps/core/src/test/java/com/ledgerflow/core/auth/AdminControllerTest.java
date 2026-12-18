@@ -8,6 +8,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.ledgerflow.core.apikey.ApiKeyRepository;
+import com.ledgerflow.core.merchant.MerchantRepository;
+
 import com.ledgerflow.core.security.JwtService;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -27,6 +30,12 @@ class AdminControllerTest {
 
     @MockitoBean
     private UserDetailsService userDetailsService;
+
+    @MockitoBean
+    private ApiKeyRepository apiKeyRepository;
+
+    @MockitoBean
+    private MerchantRepository merchantRepository;
 
     @Test
     @WithMockUser(roles = "FINANCE_ADMIN")

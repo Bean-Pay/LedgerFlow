@@ -102,4 +102,20 @@ public class IdempotencyService {
 
         key.markDone(responseCode, responseBody, paymentId);
     }
+
+    @Transactional
+    public void linkPayment(
+            UUID merchantId,
+            String idemKey,
+            UUID paymentId
+    ) {
+        IdempotencyKey key = idempotencyRepository
+                .findByMerchantIdAndIdemKey(merchantId, idemKey)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Idempotency key not found"
+                ));
+
+        key.linkPayment(paymentId);
+    }
+
 }

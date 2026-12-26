@@ -130,4 +130,24 @@ public class IdempotencyKey {
         this.paymentId = paymentId;
     }
 
+    public void linkPayment(UUID paymentId) {
+        if (this.status != IdempotencyStatus.IN_PROGRESS) {
+            throw new IllegalStateException(
+                    "Payment can only be linked to an IN_PROGRESS key"
+            );
+        }
+
+        if (paymentId == null) {
+            throw new IllegalArgumentException("Payment ID cannot be null");
+        }
+
+        if (this.paymentId != null && !this.paymentId.equals(paymentId)) {
+            throw new IllegalStateException(
+                    "Idempotency key is already linked to another payment"
+            );
+        }
+
+        this.paymentId = paymentId;
+    }
+
 }

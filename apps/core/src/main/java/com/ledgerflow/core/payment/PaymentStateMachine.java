@@ -35,6 +35,7 @@ public class PaymentStateMachine {
             ).contains(to);
 
             case UNKNOWN -> Set.of(
+                    PaymentStatus.AUTHORIZED,
                     PaymentStatus.CAPTURED,
                     PaymentStatus.FAILED
             ).contains(to);

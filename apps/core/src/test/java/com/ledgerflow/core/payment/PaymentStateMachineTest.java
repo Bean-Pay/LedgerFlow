@@ -134,6 +134,7 @@ class PaymentStateMachineTest {
                         PaymentStatus.VOIDED
                 ),
                 PaymentStatus.UNKNOWN, Set.of(
+                        PaymentStatus.AUTHORIZED,
                         PaymentStatus.CAPTURED,
                         PaymentStatus.FAILED
                 ),

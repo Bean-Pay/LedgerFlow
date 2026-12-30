@@ -14,6 +14,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
@@ -377,5 +383,110 @@ class PaymentOrchestrationServiceTest {
 
         verify(bankClient).capture("BANK-REF-004");
     }
+
+
+    @Test
+    void shouldAuthorizeOnlyOnceForConcurrentRequests() throws Exception {
+
+        int requestCount = 10;
+
+        CountDownLatch ready = new CountDownLatch(requestCount);
+        CountDownLatch start = new CountDownLatch(1);
+        CountDownLatch bankAuthorizationStarted = new CountDownLatch(1);
+        CountDownLatch releaseBankAuthorization = new CountDownLatch(1);
+
+        ExecutorService executor = Executors.newFixedThreadPool(requestCount);
+
+        ExecutorCompletionService<PaymentOrchestrationResult> completion =
+                new ExecutorCompletionService<>(executor);
+
+        when(bankClient.authorize(any())).thenAnswer(invocation -> {
+
+            bankAuthorizationStarted.countDown();
+
+            if (!releaseBankAuthorization.await(10, TimeUnit.SECONDS)) {
+                throw new AssertionError("Bank authorization was not released");
+            }
+
+            return new BankResponse(
+                    "BANK-REF-CONCURRENT",
+                    BankTransactionStatus.APPROVED,
+                    AMOUNT,
+                    CURRENCY,
+                    Instant.now()
+            );
+        });
+
+        when(bankClient.capture("BANK-REF-CONCURRENT"))
+                .thenReturn(new BankResponse(
+                        "BANK-REF-CONCURRENT",
+                        BankTransactionStatus.CAPTURED,
+                        AMOUNT,
+                        CURRENCY,
+                        Instant.now()
+                ));
+
+        try {
+            for (int i = 0; i < requestCount; i++) {
+                completion.submit(() -> {
+                    ready.countDown();
+
+                    if (!start.await(10, TimeUnit.SECONDS)) {
+                        throw new AssertionError("Concurrent test did not start");
+                    }
+
+                    return process();
+                });
+            }
+
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+
+            // Release all ten requests together.
+            start.countDown();
+
+            // Wait until the winning request reaches bank authorization.
+            assertThat(bankAuthorizationStarted.await(10, TimeUnit.SECONDS))
+                    .isTrue();
+
+            // The other nine requests must see IN_PROGRESS.
+            for (int i = 0; i < requestCount - 1; i++) {
+                PaymentOrchestrationResult result =
+                        completion.take().get(10, TimeUnit.SECONDS);
+
+                assertThat(result.responseCode()).isEqualTo(409);
+            }
+
+            // Allow the winning request to complete authorization and capture.
+            releaseBankAuthorization.countDown();
+
+            PaymentOrchestrationResult winner =
+                    completion.take().get(10, TimeUnit.SECONDS);
+
+            assertThat(winner.responseCode()).isEqualTo(200);
+
+        } finally {
+            // Prevent a blocked worker if an assertion fails.
+            releaseBankAuthorization.countDown();
+            executor.shutdownNow();
+            executor.awaitTermination(10, TimeUnit.SECONDS);
+        }
+
+        assertThat(getPaymentStatus()).isEqualTo("CAPTURED");
+        assertThat(getIdempotencyStatus()).isEqualTo("DONE");
+        assertThat(getEventCount()).isEqualTo(2);
+
+        assertThat(jdbcTemplate.queryForObject("""
+            SELECT COUNT(*)
+            FROM payment.payments
+            WHERE merchant_id = ?
+            """,
+                Integer.class,
+                merchantId
+        )).isEqualTo(1);
+
+        verify(bankClient, times(1)).authorize(any());
+        verify(bankClient, times(1)).capture("BANK-REF-CONCURRENT");
+    }
+
 
 }
